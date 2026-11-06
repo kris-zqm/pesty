@@ -2,8 +2,17 @@ import AppKit
 import SwiftUI
 
 final class BarPanel: NSPanel {
+    weak var clipStripScrollTarget: BarClipStripScrollTarget.TrackingView?
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .scrollWheel, clipStripScrollTarget?.handleScrollWheel(event) == true {
+            return
+        }
+        super.sendEvent(event)
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if AppController.shared.handleBarCommandShortcut(event) {
