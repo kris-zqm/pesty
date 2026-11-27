@@ -7,12 +7,15 @@ struct BarClipStripScrollTarget: NSViewRepresentable {
     func updateNSView(_ nsView: TrackingView, context: Context) {}
 
     final class TrackingView: NSView {
-        private static let pointsPerCard: CGFloat = 40
+        private static let pointsPerCard: CGFloat = 55
+        private static let minimumStepInterval: TimeInterval = 0.085
         private static let unphasedScrollInterval: TimeInterval = 0.25
 
         private var selectsOnPreciseScroll: Bool?
         private var scrollRemainder: CGFloat = 0
         private var lastScrollTime: TimeInterval = -.infinity
+        private var lastSelectionTime: TimeInterval = -.infinity
+        private var lastSelectionDirection = 0
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -34,7 +37,7 @@ struct BarClipStripScrollTarget: NSViewRepresentable {
             if !event.hasPreciseScrollingDeltas {
                 guard overStrip, x != 0 || y != 0 else { return false }
                 let delta = abs(x) > abs(y) ? x : y
-                ClipboardStore.shared.moveSelection(by: delta < 0 ? 1 : -1)
+                stepSelection(delta < 0 ? 1 : -1, at: event.timestamp)
                 return true
             }
 
@@ -58,12 +61,20 @@ struct BarClipStripScrollTarget: NSViewRepresentable {
             // Discard a partial step when the user reverses direction.
             if scrollRemainder * y < 0 { scrollRemainder = 0 }
             scrollRemainder += y
-            let steps = Int(scrollRemainder / Self.pointsPerCard)
-            if steps != 0 {
-                scrollRemainder -= CGFloat(steps) * Self.pointsPerCard
-                ClipboardStore.shared.moveSelection(by: -steps)
+            if abs(scrollRemainder) >= Self.pointsPerCard {
+                let direction = scrollRemainder < 0 ? 1 : -1
+                scrollRemainder.formTruncatingRemainder(dividingBy: Self.pointsPerCard)
+                stepSelection(direction, at: event.timestamp)
             }
             return true
+        }
+
+        private func stepSelection(_ direction: Int, at timestamp: TimeInterval) {
+            guard direction != lastSelectionDirection
+                || timestamp - lastSelectionTime >= Self.minimumStepInterval else { return }
+            ClipboardStore.shared.moveSelection(by: direction)
+            lastSelectionDirection = direction
+            lastSelectionTime = timestamp
         }
     }
 }

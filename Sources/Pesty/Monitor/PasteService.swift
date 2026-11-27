@@ -124,7 +124,10 @@ enum PasteService {
     #if !MAS
     private static func waitForFrontmost(_ app: NSRunningApplication, attempts: Int) {
         guard attempts > 0, !app.isTerminated else { return }
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier {
+        // A nonactivating panel can own the keyboard while the target app is
+        // already frontmost. Wait for the bar's hide animation to release it.
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+           !(NSApp.keyWindow is BarPanel) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { sendCommandV() }
             return
         }

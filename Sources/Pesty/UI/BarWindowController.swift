@@ -66,7 +66,7 @@ final class BarWindowController: NSWindowController, NSWindowDelegate {
     init() {
         let panel = BarPanel(
             contentRect: NSRect(x: 0, y: 0, width: 800, height: 360),
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false)
         panel.isFloatingPanel = true
@@ -75,7 +75,8 @@ final class BarWindowController: NSWindowController, NSWindowDelegate {
         panel.isOpaque = false
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        panel.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications,
+                                    .fullScreenAuxiliary, .stationary]
         panel.isMovable = false
         // Without this a stray close() would deallocate the panel and leave `window`
         // nil, which is another way to never show the bar again.
@@ -182,7 +183,8 @@ final class BarWindowController: NSWindowController, NSWindowDelegate {
         let token = beginTransition()
         phase = .showing(token)
 
-        NSApp.activate(ignoringOtherApps: true)
+        // Take keyboard focus inside the current Space, including another app's
+        // full-screen Space, without activating Pesty and switching desktops.
         panel.makeKeyAndOrderFront(nil)
 
         let finish: @MainActor @Sendable () -> Void = { [weak self] in
